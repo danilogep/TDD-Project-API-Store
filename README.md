@@ -1,11 +1,15 @@
-# Store API — construída por TDD
+# Store API — catálogo e ajustes concorrentes de estoque
 
 [![CI](https://github.com/danilogep/TDD-Project-API-Store/actions/workflows/ci.yml/badge.svg)](https://github.com/danilogep/TDD-Project-API-Store/actions/workflows/ci.yml)
 [![Cobertura 100%](https://img.shields.io/badge/cobertura-100%25-brightgreen)](#cobertura)
 [![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-3776AB?logo=python&logoColor=white)](https://python.org)
 [![Licença MIT](https://img.shields.io/badge/licença-MIT-green)](LICENSE)
 
-API REST de catálogo de produtos em FastAPI + MongoDB, escrita teste primeiro. O argumento do projeto não é o CRUD — é a disciplina. Então ela está no topo e é verificável:
+API REST em FastAPI e MongoDB com validação de domínio, listagem paginada, atualizações atômicas e ajuste de estoque por delta. A operação de ajuste condiciona e grava o saldo no mesmo comando do banco, para impedir estoque negativo em baixas concorrentes.
+
+**Evolução validada em 08/12/2026:** 46 testes aprovados e 100% de cobertura de linhas. Em um teste de concorrência, 12 retiradas disputaram um saldo de 5 unidades: cinco foram aceitas, sete recusadas e o saldo terminou em zero. [Correções, contratos e limites](docs/evolucao-catalogo.md).
+
+O histórico abaixo registra o desenvolvimento original por TDD (33 testes na época). Os números e trechos históricos não representam a contagem atual:
 
 ```bash
 poetry install && poetry run pytest

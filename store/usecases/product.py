@@ -30,14 +30,21 @@ class ProductUsecase:
 
     # 2. MÉTODO 'LIST'
     async def list(
-        self, price_min: float | None = None, price_max: float | None = None
+        self,
+        price_min: float | None = None,
+        price_max: float | None = None,
+        limit: int = 20,
+        offset: int = 0,
     ) -> list[ProductOut]:
         """
         Coordena a listagem de produtos, aplicando filtros.
         """
         # 3. Passa os filtros para o repositório
         products_model = await self.repository.list(
-            price_min=price_min, price_max=price_max
+            price_min=price_min,
+            price_max=price_max,
+            limit=limit,
+            offset=offset,
         )
 
         return [ProductOut(**product.model_dump()) for product in products_model]

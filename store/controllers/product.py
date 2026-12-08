@@ -1,12 +1,13 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from store.core.db import get_db
 from store.core.exceptions import DatabaseException
 from store.repositories.product import ProductRepository
-from store.schemas.product import ProductIn, ProductOut, ProductUpdate
+from store.schemas.product import ProductIn, ProductOut, ProductUpdate, StockAdjustment
 from store.usecases.product import ProductUsecase
 
 router = APIRouter()
@@ -37,15 +38,31 @@ async def post(body: ProductIn, usecase: ProductUsecase = Depends(get_usecase)):
 @router.get("/", status_code=status.HTTP_200_OK, response_model=list[ProductOut])
 async def get(
     # 3. Adiciona os query parameters (opcionais)
-    price_min: float | None = None,
-    price_max: float | None = None,
+    price_min: float | None = Query(None, ge=0, allow_inf_nan=False),
+    price_max: float | None = Query(None, ge=0, allow_inf_nan=False),
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=10000),
     usecase: ProductUsecase = Depends(get_usecase),
 ):
     """
     Endpoint para listar todos os produtos (com filtros de preço).
     """
     # 4. Passe os filtros para o usecase
-    return await usecase.list(price_min=price_min, price_max=price_max)
+    if price_min is not None and price_max is not None and price_min >= price_max:
+        raise HTTPException(422, "price_min deve ser menor que price_max; limites são exclusivos")
+    return await usecase.list(price_min=price_min, price_max=price_max, limit=limit, offset=offset)
+
+
+@router.post("/{uuid}/stock-adjustments", response_model=ProductOut)
+async def adjust_stock(
+    uuid: UUID, body: StockAdjustment, repo: ProductRepository = Depends(get_repository)
+):
+    product = await repo.adjust_stock(uuid, body.delta, datetime.now(UTC))
+    if product:
+        return ProductOut(**product.model_dump())
+    if await repo.get(uuid) is None:
+        raise HTTPException(404, "Produto não encontrado")
+    raise HTTPException(409, "Estoque insuficiente ou ajuste acima do limite permitido")
 
 
 @router.get("/{uuid}", status_code=status.HTTP_200_OK, response_model=ProductOut)
@@ -65,9 +82,7 @@ async def get_one(uuid: UUID, usecase: ProductUsecase = Depends(get_usecase)):
 
 
 @router.put("/{uuid}", status_code=status.HTTP_200_OK, response_model=ProductOut)
-async def put(
-    uuid: UUID, body: ProductUpdate, usecase: ProductUsecase = Depends(get_usecase)
-):
+async def put(uuid: UUID, body: ProductUpdate, usecase: ProductUsecase = Depends(get_usecase)):
     """
     Endpoint para atualizar um produto por UUID.
     """

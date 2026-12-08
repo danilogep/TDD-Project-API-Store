@@ -1,22 +1,28 @@
 from datetime import datetime
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+ProductName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+Quantity = Annotated[int, Field(ge=0, le=1_000_000_000, strict=True)]
+Price = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+ProductStatus = Literal["available", "unavailable"]
 
 
 class BaseSchema(BaseModel):
     """Schema base com campos comuns"""
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
 
 class ProductBase(BaseSchema):
     """Schema base do produto (campos que ProductIn e ProductOut partilham)"""
 
-    name: str = Field(..., description="Nome do produto")
-    quantity: int = Field(..., description="Quantidade em estoque")
-    price: float = Field(..., description="Preço do produto")
-    status: str = Field(..., description="Status do produto (available, unavailable)")
+    name: ProductName = Field(..., description="Nome do produto")
+    quantity: Quantity = Field(..., description="Quantidade em estoque")
+    price: Price = Field(..., description="Preço do produto")
+    status: ProductStatus = Field(..., description="Status do produto (available, unavailable)")
 
 
 class ProductIn(ProductBase):
@@ -36,11 +42,30 @@ class ProductOut(ProductBase):
 class ProductUpdate(BaseSchema):
     """Schema para atualizar um produto (todos os campos são opcionais)"""
 
-    name: str | None = Field(None, description="Nome do produto")
-    quantity: int | None = Field(None, description="Quantidade em estoque")
-    price: float | None = Field(None, description="Preço do produto")
-    status: str | None = Field(None, description="Status do produto")
+    name: ProductName | None = Field(None, description="Nome do produto")
+    quantity: Quantity | None = Field(None, description="Quantidade em estoque")
+    price: Price | None = Field(None, description="Preço do produto")
+    status: ProductStatus | None = Field(None, description="Status do produto")
 
-    updated_at: datetime | None = Field(
-        None, description="Data da última atualização"
+    updated_at: datetime | None = Field(None, description="Data da última atualização")
+
+    @model_validator(mode="after")
+    def nonempty_update(self):
+        if not self.model_dump(exclude_none=True):
+            raise ValueError("Informe ao menos um campo para atualizar")
+        return self
+
+
+class StockAdjustment(BaseSchema):
+    delta: int = Field(
+        strict=True,
+        ge=-1_000_000,
+        le=1_000_000,
+        description="Variação inteira do estoque; não é uma reserva nem um envio externo",
     )
+
+    @model_validator(mode="after")
+    def nonzero(self):
+        if self.delta == 0:
+            raise ValueError("O ajuste deve ser diferente de zero")
+        return self
