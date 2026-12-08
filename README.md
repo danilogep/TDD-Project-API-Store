@@ -1,5 +1,8 @@
 # Store API — catálogo e ajustes concorrentes de estoque
 
+![Estudo técnico com cenário reproduzido em testes](docs/estudo-tecnico.png)
+
+
 [![CI](https://github.com/danilogep/TDD-Project-API-Store/actions/workflows/ci.yml/badge.svg)](https://github.com/danilogep/TDD-Project-API-Store/actions/workflows/ci.yml)
 [![Cobertura 100%](https://img.shields.io/badge/cobertura-100%25-brightgreen)](#cobertura)
 [![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-3776AB?logo=python&logoColor=white)](https://python.org)
